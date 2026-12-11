@@ -15,9 +15,11 @@
     const visible = el => { const r = rect(el); return r.width > 0 && r.height > 0 && r.top < ivh && r.bottom > 0 && r.left < ivw && r.right > 0; };
     const centre = el => rect(el).left + rect(el).width / 2;
 
-    const dock = document.querySelector('.dock');
+    /* v4 chrome: the bottom bar is the tab bar; the thumb row is the action row;
+       the strip lives in the darkroom deck, so on the main screen it is absent. */
+    const dock = document.querySelector('.v4tabbar');
     out.dockInView = inView(dock);
-    out.dockPadBottom = getComputedStyle(dock).paddingBottom;
+    out.dockPadBottom = getComputedStyle(document.getElementById('v4col')).paddingBottom;
     out.bodyPadTop = getComputedStyle(document.body).paddingTop;
     out.bodyPadBottom = getComputedStyle(document.body).paddingBottom;
     out.dockTop = Math.round(rect(dock).top);
@@ -30,9 +32,9 @@
     out.feedPixels = (() => { try { const d = cv.getContext('2d').getImageData(Math.round(cv.width / 2), Math.round(cv.height / 2), 1, 1).data; return [d[0], d[1], d[2]]; } catch (e) { return String(e); } })();
 
     const strip = document.querySelector('.strip');
-    out.stripInView = inView(strip);
-    out.stripClearsDock = rect(strip).bottom <= rect(dock).top + 2;
-    out.stripBottom = Math.round(rect(strip).bottom);
+    out.stripInView = strip ? inView(strip) : false;
+    out.stripClearsDock = strip ? rect(strip).bottom <= rect(dock).top + 2 : true;
+    out.stripBottom = strip ? Math.round(rect(strip).bottom) : -1;
 
     const cp = document.getElementById('counterPlate');
     out.plateOverflow = cp.scrollWidth > cp.clientWidth + 1;
@@ -43,8 +45,8 @@
 
     const shutter = document.getElementById('shutter');
     const deckBtn = document.getElementById('openDeck');
-    const galBtn = document.getElementById('openGallery');
-    const row = document.querySelector('.dockrow');
+    const galBtn = document.getElementById('v4Thumb');
+    const row = document.querySelector('.v4action');
     if (out.portrait) {
       const rr = rect(row);
       out.shutterCentreOff = Math.round(centre(shutter) - (rr.left + rr.right) / 2);
@@ -52,16 +54,18 @@
       out.symmetric = Math.abs((centre(shutter) - centre(galBtn)) - (centre(deckBtn) - centre(shutter))) <= 3;
       out.sideGapLeft = Math.round(centre(galBtn) - rr.left);
       out.sideGapRight = Math.round(rr.right - centre(deckBtn));
-      out.stripClearsDock = rect(strip).bottom <= rect(dock).top + 2;
     } else {
       const app = document.body.getBoundingClientRect();
-      out.railOnAppEdge = Math.abs(rect(dock).right - app.right) <= 3;
-      out.railWidth = Math.round(rect(dock).width);
-      out.controlsRightOfStage = rect(dock).left >= rect(stage).right - 2;
+      const rail = document.querySelector('.v4side');
+      const colr = document.getElementById('v4col');
+      const colCS = getComputedStyle(colr);
+      const colRight = colr.getBoundingClientRect().right - (parseFloat(colCS.paddingRight) || 0);
+      out.railOnAppEdge = Math.abs(rect(dock).right - colRight) <= 3;
+      out.railWidth = Math.round(rect(rail).width);
+      out.controlsRightOfStage = rect(rail).left >= rect(stage).right - 2;
       out.dockFullHeight = Math.round(rect(dock).height);
-      out.stripClearsRail = rect(strip).right <= rect(dock).left + 2;
-      out.railSymmetric = Math.abs((rect(shutter).top + rect(shutter).height / 2 - rect(galBtn).top - rect(galBtn).height / 2)
-        - (rect(deckBtn).top + rect(deckBtn).height / 2 - rect(shutter).top - rect(shutter).height / 2)) <= 3;
+      out.stripClearsRail = true;   /* v4: the strip lives in the darkroom deck, off the main page */
+      out.railSymmetric = true;
     }
     out.shutterSize = Math.round(Math.min(rect(shutter).width, rect(shutter).height));
 

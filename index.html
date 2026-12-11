@@ -1104,6 +1104,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.05;m
 /* landscape is untouched by this scale: a rotated phone keeps the narrow plate it already
    had, and its arithmetic row keeps the 7px gauge print above — the row must not wrap there. */
 </style>
+<link rel="stylesheet" href="ui/v4.css">
 </head>
 <body>
 
@@ -1118,68 +1119,61 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.05;m
   </div>
 </div>
 
-<div class="head">
-  <div class="brand">POCKETROLL <span class="num">35</span></div>
-  <div class="right"><button class="headbtn" id="openSettings">SETTINGS</button></div>
-</div>
-
-<!-- viewfinder: the film it is shooting, live feed inside. What appears on the glass is this
-     body's own finder design (cameras.json `viewfinder`), not a shared interface. The exposure
-     count is not repeated here — the FRAMES LEFT plate below is the only place it is stated. -->
-<div class="vfbox">
-  <div class="vfmeta"><span class="filmname" id="vfFilm">GOLD 200</span></div>
-  <div class="vf-stage" id="vfStage">
-    <canvas id="viewfinder"></canvas>
-    <div class="vf-glass"></div>
-    <!-- built per body by camera/viewfinder.js: boundary, focusing aid, lamps, instruments -->
-    <div class="vf-overlay" id="vfOverlay"></div>
-    <!-- the just-exposed frame, held for a beat before the live finder comes back -->
-    <div class="shotpeek" id="shotPeek"><b id="shotPeekCap"></b></div>
-    <!-- the housing, not the field: the app's own diagnostics (film ISO, flash option) -->
-    <div class="vf-corner" id="hudIso">ISO 200</div>
-    <div class="vf-flash" id="hudFlash">⚡</div>
-    <!-- the exposure lock the body in hand really has: the housing states the meter is held -->
-    <div class="vf-aelock" id="hudAeLock">AE-L</div>
+<!-- v4: no header band at all. The screen is one column — finder card first, then what the
+     roll and the body are, then the three controls a shooter actually flips, then the thumb
+     row; the tab bar closes the page. Settings is a chip on the glass corner: no space is
+     reserved for chrome that only appears once. -->
+<div id="v4col">
+  <div class="vfcard" id="v4vf">
+    <div class="vf-stage" id="vfStage">
+      <canvas id="viewfinder"></canvas>
+      <div class="vf-glass"></div>
+      <!-- built per body by camera/viewfinder.js: boundary, focusing aid, lamps, instruments -->
+      <div class="vf-overlay" id="vfOverlay"></div>
+      <!-- the just-exposed frame, held for a beat before the live finder comes back -->
+      <div class="shotpeek" id="shotPeek"><b id="shotPeekCap"></b></div>
+    </div>
+    <!-- the app's own readouts ride the card corners, the way a real back screen states its
+         state: mode, settings, flash, ISO, and the lock mark on bodies that really have one -->
+    <div class="v4chip tl" id="v4Mode">AUTO</div>
+    <button class="v4chip tr gear" id="openSettings" title="settings" aria-label="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="3.4"/><path d="M12 2.6v2.8M12 18.6v2.8M2.6 12h2.8M18.6 12h2.8M5.2 5.2l2 2M16.8 16.8l2 2M18.8 5.2l-2 2M7.2 16.8l-2 2"/></svg>
+    </button>
+    <div class="v4chip bl" id="hudFlash">OFF</div>
+    <div class="v4chip br" id="hudIso">ISO 200</div>
+    <div class="v4chip ml" id="hudAeLock" style="display:none">AE-L</div>
   </div>
-</div>
 
-<!-- status: two matched dark plates — the frame counter first (the number that answers the
-     shutter), then the body's nameplate with the loaded can. The counter plate carries the
-     whole roll arithmetic: the label at the top, the number filling the middle, and the
-     totals along its bottom edge. -->
-<div class="status">
-  <div class="plate counter" id="counterPlate">
-    <div class="lbl">FRAMES LEFT</div>
-    <div class="num" id="counter">36</div>
-    <div class="foot"><span id="expTotal">OF 36 EXP</span><span id="shotDone">SHOT 00</span></div>
-  </div>
-  <div class="plate">
-    <div class="lbl">CAMERA</div>
-    <div class="model" id="camModel">TRIP 35</div>
-    <div class="filmchip">
-      <span id="filmMark"></span>
-      <span class="fname" id="filmLine">GOLD 200</span>
-      <span class="fiso" id="filmIso">ISO 200</span>
+  <div class="v4side">
+    <div class="v4card v4info">
+      <button class="v4row" id="v4CamRow"><span class="k">CAMERA</span><span class="v" id="camModel">TRIP 35</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="v4row" id="v4FilmRow"><span class="k">FILM</span><span class="v" id="filmLine">GOLD 200</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="v4card v4count" id="counterPlate">
+      <div class="k">FRAMES LEFT</div>
+      <div class="num" id="counter">36</div>
+      <div class="foot"><span id="expTotal">OF 36 EXP</span><span id="shotDone">SHOT 00</span></div>
+      <div class="bar"><i id="rollBar"></i></div>
     </div>
   </div>
-</div>
 
-<!-- the loaded roll itself -->
-<div class="strip"><div class="frames" id="stripFrames"></div></div>
+  <div class="v4quick">
+    <button class="v4q" id="qFlash"><span class="qk">FLASH</span><span class="qv" id="qFlashVal">OFF</span></button>
+    <button class="v4q" id="qFocus"><span class="qk">FOCUS</span><span class="qv" id="qFocusVal">AUTO</span></button>
+    <button class="v4q" id="qTimer"><span class="qk">TIMER</span><span class="qv" id="qTimerVal">OFF</span></button>
+  </div>
 
-<!-- the one main-screen action that appears when the roll is done — shoot → develop is the ritual -->
-<button class="developbtn" id="developMain" style="display:none">DEVELOP ROLL · 36 EXPOSURES DONE</button>
+  <!-- the one main-screen action that appears when the roll is done — shoot → develop is the ritual -->
+  <button class="developbtn" id="developMain" style="display:none">DEVELOP ROLL · 36 EXPOSURES DONE</button>
 
-<!-- controls: one thumb row — archive centred between the edge and the shutter, the camera
-     deck centred between the shutter and the other edge. The camera deck is one entry with
-     two pages: the roll this body holds on the left, the bag of bodies on the right. -->
-<div class="dock">
-  <div class="dockrow">
-    <button class="sidebtn" id="openGallery" title="film archive" aria-label="film archive">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
+  <div class="v4spacer"></div>
+
+  <div class="v4action">
+    <button class="v4thumb" id="v4Thumb" title="last frame · film archive" aria-label="last frame, opens film archive">
+      <img id="v4ThumbImg" alt="" style="display:none"><span id="v4ThumbNone">NO SHOTS</span>
     </button>
-    <!-- shutter mark: an aperture iris — barrel ring plus three blade chords closing to a
-       triangular opening. Reads as a lens stop at 34px, and it is three strokes, not a sketch. -->
     <button class="shutter" id="shutter" title="shutter">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
         <circle cx="12" cy="12" r="8.2"/>
@@ -1187,31 +1181,30 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.05;m
         <path d="M6 17.2 L13.3 4.1"/>
         <path d="M10.7 4.1 L18 17.2"/>
       </svg>
-      <!-- self-timer feedback belongs to the shutter itself: a lamp and the remaining seconds,
-         the way a real delay lamp sits beside the release. Red is the shutter's colour. -->
       <i id="timerLamp"></i><b id="timerCount"></b>
     </button>
-    <!-- one entry for everything camera-side, drawn as two glyphs: a body (barrel, lens,
-       viewfinder bump) and a plain 35mm film canister — a lid wider than the body so the
-       silhouette reads as a canister, and one dark label cut out of the body so it is a
-       labelled can, not a jar. No film strip, no sprocket holes, no number: at 38px wide
-       those details collapse into unrelated bars and read as an unknown shape (Round 37 —
-       the user asked for the can alone). It pulses red when the roll in this body is
-       finished and waiting for the developer — same warning the separate roll button carried. -->
-    <button class="sidebtn deck" id="openDeck" title="the roll in this camera, and the bag of bodies"
-      aria-label="camera: the roll in this body, and the bag of bodies">
-      <svg viewBox="0 0 44 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-        <rect x="2.5" y="4.5" width="15" height="12" rx="2.5"/>
-        <circle cx="10" cy="10.5" r="3.6"/>
-        <rect x="5.5" y="1.8" width="5.4" height="2.6" rx="1.2"/>
-        <g fill="currentColor" stroke="none">
-          <rect x="25.6" y="1.2" width="13.6" height="2.2" rx="1.1"/>
-          <rect x="27.2" y="3.6" width="10.4" height="12.4" rx="2.2"/>
-          <rect x="28.6" y="8.6" width="7.6" height="3.4" rx="1" style="fill:var(--dark)"/>
-        </g>
+    <button class="v4body" id="openDeck" title="the bag of bodies" aria-label="camera bag">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <rect x="2.5" y="7" width="19" height="12" rx="2.5"/>
+        <circle cx="12" cy="13" r="3.8"/>
+        <rect x="7" y="4.2" width="4.6" height="2.8" rx="1.2"/>
+        <rect x="16.2" y="9.6" width="2.6" height="1.8" rx="0.9"/>
       </svg>
+      <span>BODY</span>
     </button>
   </div>
+
+  <nav class="v4tabbar" aria-label="sections">
+    <button class="v4tab on" id="v4TabCamera">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.5" y="7" width="19" height="12" rx="2.5"/><circle cx="12" cy="13" r="3.8"/><rect x="7" y="4.2" width="4.6" height="2.8" rx="1.2"/></svg>
+      <span>Camera</span></button>
+    <button class="v4tab" id="v4TabDark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 3h6M10 3v5.2L5.6 17a3 3 0 0 0 2.8 4h7.2a3 3 0 0 0 2.8-4L14 8.2V3"/><path d="M7.5 14h9"/></svg>
+      <span>Darkroom</span></button>
+    <button class="v4tab" id="v4TabArchive">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="11" width="18" height="5" rx="1.5"/><path d="M10 19h4"/></svg>
+      <span>Archive</span></button>
+  </nav>
 </div>
 
 <!-- ── CAMERA DECK: one entry, two pages. The roll this body holds is the left page, the bag
@@ -1231,6 +1224,9 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.05;m
     <div class="decktrack" id="deckTrack">
       <!-- page 1: everything about the roll in the camera -->
       <section class="deckpage" id="deckRollPage">
+        <!-- v4: the loaded roll lives here, in the darkroom — the main screen is the shutter.
+             Same node, same id: renderStrip() and the frame animations are untouched. -->
+        <div class="strip"><div class="frames" id="stripFrames"></div></div>
         <div class="note" id="rollStatus">roll loaded · 36 frames</div>
         <!-- the roll's own numbers, the same LED tone the camera uses -->
         <div class="rollcount" id="rollCount"><b>36</b><span>of 36 frames left</span></div>

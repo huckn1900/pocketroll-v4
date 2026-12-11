@@ -19,11 +19,13 @@ function filmFits(f, cam){ return filmFormats(f).includes(camFilmFormat(cam)); }
 function applyFilm(f){
   state.film = f;
   engine.setCombo(state.cam, f);
-  $('vfFilm').textContent = f.name.toUpperCase();
+  // v4 main screen states the film once, in the info card; the old bezel caption, nameplate
+  // iso and can mark are gone — guarded so a removed node never takes the roll down with it
+  const vfEl = $('vfFilm'); if (vfEl) vfEl.textContent = f.name.toUpperCase();
   // the nameplate prints the same noun in the same face; ISO is a number, so it stays mono
   $('filmLine').textContent = f.name.toUpperCase();
-  $('filmIso').textContent = 'ISO ' + f.iso;
-  $('filmMark').innerHTML = canMark(f);
+  const isoEl = $('filmIso'); if (isoEl) isoEl.textContent = 'ISO ' + f.iso;
+  const mkEl = $('filmMark'); if (mkEl) mkEl.innerHTML = canMark(f);
   renderHud();
 }
 /* Taking a stock out of the chamber leaves the plate stating an empty chamber — the same
@@ -32,10 +34,10 @@ function applyFilm(f){
 function unloadFilm(){
   state.film = null;
   engine.setCombo(state.cam, null);
-  $('vfFilm').textContent = 'NO FILM';
+  const vfEl = $('vfFilm'); if (vfEl) vfEl.textContent = 'NO FILM';
   $('filmLine').textContent = 'NO FILM';
-  $('filmIso').textContent = '—';
-  $('filmMark').innerHTML = '';
+  const isoEl = $('filmIso'); if (isoEl) isoEl.textContent = '—';
+  const mkEl = $('filmMark'); if (mkEl) mkEl.innerHTML = '';
   renderHud();
 }
 function loadFilm(f, { force = false } = {}){

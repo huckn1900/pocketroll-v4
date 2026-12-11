@@ -494,19 +494,55 @@ function renderHud(){
   const capable = cam?.hud?.flash === 'on';
   const fl = $('hudFlash');
   fl.style.display = capable ? '' : 'none';
-  fl.className = 'vf-flash' + (capable && state.opts.flash ? ' on' : '');
-  fl.textContent = '⚡';
+  fl.className = 'v4chip bl' + (capable && state.opts.flash ? ' on' : '');
+  fl.textContent = capable ? (state.opts.flash ? 'FILL' : 'OFF') : '';
   $('hudIso').textContent = state.film ? 'ISO ' + state.film.iso : 'no film';
   /* the exposure-lock mark: the housing states the meter is held, on a body that really has it */
   const ae = $('hudAeLock');
   if (ae) ae.style.display = (state.aeLock && cam?.ae_lock) ? 'block' : 'none';
   renderCamControls();
+  v4Sync();
 }
 function renderOpts(){
   $('optDate').classList.toggle('on', state.opts.date);
   const capable = state.cam?.hud?.flash === 'on';
   $('optFlash').classList.toggle('disabled', !capable);
   $('optFlash').classList.toggle('on', capable && state.opts.flash);
+  v4Sync();
+}
+/* v4 main screen: the three quick controls and the mode chip state what the body in hand
+   really offers — a body with no flash or no delay says so, it does not pretend. */
+function v4Sync(){
+  const cam = state.cam;
+  const capable = cam?.hud?.flash === 'on';
+  const fm = cam?.viewfinder?.focus;
+  const qv = (id, t) => { const el = $(id); if (el) el.textContent = t; };
+  qv('qFlashVal', capable ? (state.opts.flash ? 'ON' : 'OFF') : '—');
+  qv('qFocusVal', fm ? String(fm).toUpperCase() : '—');
+  qv('qTimerVal', cam?.self_timer ? (state.timerMode ? state.timerMode + ' SEC' : 'OFF') : '—');
+  qv('v4Mode', fm ? String(fm).toUpperCase() : 'AUTO');
+}
+function v4TabsSync(){
+  const deck = $('deckModal')?.classList.contains('open');
+  const gal = $('galleryModal')?.classList.contains('open');
+  const t = (id, on) => { const el = $(id); if (el) el.classList.toggle('on', on); };
+  t('v4TabCamera', !deck && !gal);
+  t('v4TabDark', !!deck);
+  t('v4TabArchive', !!gal);
+}
+/* the last exposed frame is the thumb: the roll's own memory on the main screen, and the
+   way into the archive. No roll shots yet reads as what it is — nothing. */
+function renderThumb(){
+  const img = $('v4ThumbImg'), none = $('v4ThumbNone');
+  if (!img || !none) return;
+  const last = state.frames[state.frames.length - 1];
+  const src = last ? (last.url || last.t || null) : null;
+  if (src){
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    img.style.display = ''; none.style.display = 'none';
+  } else {
+    img.removeAttribute('src'); img.style.display = 'none'; none.style.display = '';
+  }
 }
 
 /* ---------- the body's own controls ----------
@@ -568,6 +604,7 @@ function selectTimer(sec){
   const modes = state.cam?.self_timer?.modes || [];
   state.timerMode = modes.includes(sec) ? sec : 0;
   renderCamControls();
+  v4Sync();
 }
 /* The lever moves through this body's own detents: OFF then each delay it really had, back to OFF. */
 function leverCycle(){
@@ -703,6 +740,10 @@ function renderCounter(){
   $('shotDone').textContent = threaded ? `SHOT ${String(state.frames.length).padStart(2, '0')}` : '';
   // a finished roll is a state, not a broken number: the LED goes dark instead of shouting
   $('counterPlate').classList.toggle('done', threaded && state.shotsLeft === 0);
+  // v4: the roll's progress as a bar under the number — the arithmetic, drawn
+  const bar = $('rollBar');
+  if (bar) bar.style.width = threaded ? Math.round((1 - state.shotsLeft / rollCapacity()) * 100) + '%' : '0%';
+  renderThumb();
 }
 /* the shutter answers the counter: one short LED blink on the number that just changed.
    It is feedback at the number, not a dialog — the shot itself is shown on the glass. */
@@ -730,6 +771,7 @@ function deckShow(page){
 function openDeck(page){
   $('deckModal').classList.add('open');
   deckShow(page === 'camera' ? 'camera' : 'roll');
+  v4TabsSync();
 }
 
 /* the deck's roll page owns everything about the current roll: develop appears only
@@ -810,41 +852,70 @@ let vfAspect = 0;
    is slack nobody is using. The slack is signed — negative means the page has crossed the
    line the dock reserves and the window gives room back. Each frame moves toward zero, so the
    page never scrolls and the strip ends up resting above the thumb row. */
-function finderSlack(){
-  const strip = document.querySelector('.strip');
-  if (!strip || strip.offsetParent === null) return 0;
-  const pb = parseFloat(getComputedStyle(document.body).paddingBottom) || 112;
-  let bottom = strip.getBoundingClientRect().bottom;
-  const dev = $('developMain');
-  if (dev && dev.offsetParent !== null) bottom = Math.max(bottom, dev.getBoundingClientRect().bottom);
-  return Math.floor(innerHeight - pb - bottom);
+/* v4: the page is one column — finder card first, everything the shooter flips below it.
+   The room a finder may take is the viewport minus whatever actually sits UNDER the card
+   (measured by position, so the landscape grid's side column — beside the glass, spending
+   width — is never counted as below it). Signed, per frame, converging to zero: the page
+   never scrolls and the slack, when there is slack, sits above the thumb row. */
+function v4Below(){
+  const col = $('v4col'), card = $('v4vf');
+  if (!col || !card || card.offsetParent === null) return 0;
+  const vb = card.getBoundingClientRect();
+  const gap = parseFloat(getComputedStyle(col).rowGap) || 0;
+  let below = 0;
+  for (const el of col.children){
+    if (el === card) continue;
+    if (el.classList.contains('v4spacer')){
+      /* the spacer is never content, but the gaps around it are real height the
+         stack spends — counting children without their gaps over-states the room */
+      if (el.offsetParent !== null) below += gap;
+      continue;
+    }
+    if (el.offsetParent === null) continue;
+    const r = el.getBoundingClientRect();
+    // below the card in PORTRAIT, but in the rotated grid a rail sits BESIDE the card in
+    // its own column — only rows that share the card's horizontal span spend its height
+    if (r.top < vb.bottom - 2) continue;
+    if (r.right < vb.left + 2 || r.left > vb.right - 2) continue;
+    const cs = getComputedStyle(el);
+    below += el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0) + gap;
+  }
+  return below;
 }
-/* The rotated page spends its height on what sits below the finder — the strip, plus the
-   develop bar when a roll is finished — and on the header above it; the thumb rail is fixed,
-   so it spends none of it. The remainder is the room the LCD may take, measured every frame
-   from the page's own positions, so DEVELOP appearing takes room back and the page never
-   scrolls. The shape comes from the body's aspect, so the room only ever sizes the box. */
+function finderSlack(){
+  const stage = $('vfStage');
+  if (!stage || stage.offsetParent === null) return 0;
+  const col = $('v4col');
+  const pb = (col ? parseFloat(getComputedStyle(col).paddingBottom) : 0) || 0;
+  /* LEFTOVER, not available: the caller grows the room by this signed number, so a
+     stack that already spends too much returns negative and the glass gives height
+     back — available-minus-current, or the page overflows on the shortest windows. */
+  const available = innerHeight - pb - v4Below() - stage.getBoundingClientRect().top;
+  return Math.floor(available - (stage.clientHeight || 0));
+}
+/* The rotated page spends its height on the thumb row under the glass and on the card's own
+   chrome; the room the LCD may take is measured every frame from the page's own positions, so
+   DEVELOP appearing takes room back and the page never scrolls. */
+/* The rotated page spends its height on what sits below the glass: the thumb row, the
+   develop bar and the tab bar — plus the quick row, which shares the thumb row's track.
+   Measured by HEIGHT, never by position: in a grid the card's own bottom edge moves with
+   the glass, and a position-based measure becomes self-fulfilling (a tall card reports
+   nothing below it, so it stays tall). Portrait keeps the position-based measure, where
+   the column is a flex stack and "below" is unambiguous. */
+function v4BelowLand(){
+  const h = sel => { const el = document.querySelector(sel); return el && el.offsetParent !== null ? el.offsetHeight : 0; };
+  const row2 = Math.max(h('.v4quick'), h('.v4action'));
+  return row2 + h('#developMain') + h('.v4tabbar') + 30;   // three 10px row gaps
+}
 function landscapeRoom(){
   const stage = $('vfStage');
   if (!stage) return 140;
   const sr = stage.getBoundingClientRect();
-  const pb = parseFloat(getComputedStyle(document.body).paddingBottom) || 8;
-  /* the strip and the develop bar sit in the rows UNDER the box, so the room the box may
-     take is the viewport minus the header, their OWN heights and the gaps between rows.
-     Measuring their current offset instead would be circular — their position is exactly
-     what this function sizes — and on very short rotated screens that circle converged on
-     a page taller than the viewport. Heights are stable layout facts, so this is not. */
-  let below = 0;
-  const strip = document.querySelector('.strip');
-  if (strip && strip.offsetParent !== null) below += strip.offsetHeight + 12;
-  const dev = $('developMain');
-  if (dev && dev.offsetParent !== null) below += dev.offsetHeight + 12;
-  /* the housing prints below the glass too (ISO caption, bezel padding): reserving only the
-     stage would let the page grow past the viewport by that strip of chrome. The housing is
-     the stage's parent, so its chrome = housing minus glass — a stable layout fact, not the
-     position this function is trying to decide. */
+  const col = $('v4col');
+  const pb = (col ? parseFloat(getComputedStyle(col).paddingBottom) : 0) || 0;
   const housing = stage.parentElement;
   const chrome = housing ? Math.max(0, housing.offsetHeight - stage.offsetHeight) : 0;
+  const below = matchMedia('(orientation:landscape)').matches ? v4BelowLand() : v4Below();
   return Math.max(100, Math.floor(innerHeight - pb - below - sr.top - chrome));
 }
 /* a screen with no signal is dark, not holding the last frame: a frozen picture on a dead
@@ -878,8 +949,9 @@ function renderViewfinder(){
     // the phone is held portrait, and grows only into the vertical space the page leaves free
     const feed = Math.min(1.333, Math.max(0.5, FEED_OVERRIDE || sw / sh));
     /* the page column's width is a layout fact (body is capped at 560 minus its padding);
-       reading the stage's own width would be circular once this branch narrows it. */
-    const pageW = Math.max(120, Math.min(innerWidth, 560) - 52);
+       reading the stage's own width would be circular once this branch narrows it. v4: the
+       finder card hugs its glass, so the column's own 14px padding is the only reserve. */
+    const pageW = Math.max(120, Math.min(innerWidth, 560) - 28);
     const cur = stage.clientHeight || Math.round(pageW / 1.333);
     /* 70px is the physical floor for the glass: a compact's LCD strip is small, and on the
        shortest real window (an SE-class phone with browser bars AND the home-indicator inset)
@@ -2143,7 +2215,7 @@ const MANUAL_EDITION = '05';
    shipped with, so a stale cached app says a newer one exists instead of quietly staying
    behind — the user reloads on purpose rather than serving old code forever. BUILD and
    CACHE must be equal in any shipped commit: bump the two together, never apart. */
-const BUILD = 'pocketroll-v65.2';
+const BUILD = 'pocketroll-v4.0';
 async function checkNewVersion(){
   try {
     const res = await fetch('sw.js?cb=' + Date.now(), { cache: 'no-store' }); // a query bypasses the SW
@@ -2341,7 +2413,28 @@ async function boot(){
   // notebook writes to the roll being read — both stay editable after development.
   wireJournalForm(JFIELDS, () => state.rollId, 'journalSave', 'written in the journal · kept with this roll');
   wireJournalForm(JFIELDS_VIEW, () => viewerRoll && viewerRoll.id, 'jRollSave', 'journal saved with the roll record');
-  $('openGallery').onclick = () => $('galleryModal').classList.add('open');
+  // v4 entries: the thumb and the Archive tab open the archive; the tab bar switches
+  // sections; the quick row flips what the body in hand really offers.
+  $('v4Thumb').onclick = () => { $('galleryModal').classList.add('open'); v4TabsSync(); };
+  $('v4CamRow').onclick = () => openDeck('camera');
+  $('v4FilmRow').onclick = () => openDeck('roll');
+  $('v4TabCamera').onclick = () => {
+    $('deckModal').classList.remove('open');
+    $('galleryModal').classList.remove('open');
+    v4TabsSync();
+  };
+  $('v4TabDark').onclick = () => openDeck('roll');
+  $('v4TabArchive').onclick = () => { $('galleryModal').classList.add('open'); v4TabsSync(); };
+  $('qFlash').onclick = () => {
+    if (state.cam?.hud?.flash === 'on') $('optFlash').click();
+    else $('openSettings').click();
+  };
+  $('qFocus').onclick = () => openDeck('camera');
+  $('qTimer').onclick = () => {
+    const lv = $('timerLever');
+    if (state.cam?.self_timer && lv) lv.click();
+    else openDeck('camera');
+  };
   $('openSettings').onclick = () => $('settingsModal').classList.add('open');
   // the manual is a page, not a feature: opening it changes nothing about camera or roll.
   // it replaces the settings page rather than stacking over it, so closing it lands on the camera.
@@ -2435,7 +2528,7 @@ async function boot(){
   const sd = $('swapDevelop'); if (sd) sd.onclick = swapDevelop;
   const sf = $('swapFog'); if (sf) sf.onclick = swapFog;
   const sc = $('swapCancel'); if (sc) sc.onclick = () => { hideSwapGate(); toast('roll kept in the camera'); };
-  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { hideSwapGate(); b.closest('.modal').classList.remove('open'); });
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { hideSwapGate(); b.closest('.modal').classList.remove('open'); v4TabsSync(); });
   // test hook: ?page=roll|gallery|settings|bag|manual opens that page directly
   // (roll and bag are the two pages of the camera deck — bag lands on the right page)
   const page = Q.get('page');
